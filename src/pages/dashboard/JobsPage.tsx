@@ -1,31 +1,58 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { jobService } from "@/services/job.service"
 import { QUERY_KEYS, DEFAULT_PAGINATION_LIMIT } from "@/config/constants"
+import { getErrorMessage } from "@/lib/api-client"
+import { useToast } from "@/components/shared/ToastProvider"
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
+import { QueryErrorBanner } from "@/components/shared/QueryErrorBanner"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { DispatchJobModal } from "@/components/modals/DispatchJobModal"
 import { JobDetailsDrawer } from "@/components/modals/JobDetailsDrawer"
 import { formatTimeAgo } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Send, RefreshCw, Eye, ChevronRight, Inbox } from "lucide-react"
+import { Send, RefreshCw, Eye, Trash2, ChevronRight, Inbox } from "lucide-react"
 import type { NotificationJob, JobCursor } from "@/types/job.types"
 
 export function JobsPage() {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+
   const [cursor, setCursor] = useState<JobCursor | null>(null)
   const [cursorHistory, setCursorHistory] = useState<Array<JobCursor | null>>(
     []
   )
   const [selectedJob, setSelectedJob] = useState<NotificationJob | null>(null)
+  const [jobToDelete, setJobToDelete] = useState<NotificationJob | null>(null)
   const [isDispatchModalOpen, setIsDispatchModalOpen] = useState(false)
 
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: [...QUERY_KEYS.NOTIFICATION_JOBS, cursor],
     queryFn: () =>
       jobService.getJobs({
         limit: DEFAULT_PAGINATION_LIMIT,
         cursor,
       }),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: jobService.deleteJob,
+    onSuccess: (_data, deletedId) => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATION_JOBS })
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.JOB_STATS })
+      if (selectedJob?.id === deletedId) {
+        setSelectedJob(null)
+      }
+      setJobToDelete(null)
+      toast.success("Job removed from queue")
+    },
+    onError: (err: unknown) => {
+      toast.error(
+        "Failed to delete job",
+        getErrorMessage(err, "Could not delete notification job.")
+      )
+    },
   })
 
   const handleNextPage = () => {
@@ -58,6 +85,14 @@ export function JobsPage() {
         </Button>
       </PageHeader>
 
+      {isError && (
+        <QueryErrorBanner
+          error={error}
+          fallbackMessage="Failed to load notification jobs."
+          onRetry={() => refetch()}
+        />
+      )}
+
       {/* Action Bar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -66,6 +101,7 @@ export function JobsPage() {
         </div>
 
         <button
+          type="button"
           onClick={() => refetch()}
           disabled={isFetching}
           className="flex cursor-pointer items-center gap-2 rounded border border-border bg-card px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted disabled:opacity-50"
@@ -132,13 +168,28 @@ export function JobsPage() {
                       {formatTimeAgo(job.created_at)}
                     </td>
                     <td className="p-3 text-right">
-                      <button
-                        onClick={() => setSelectedJob(job)}
-                        className="inline-flex cursor-pointer items-center gap-1 text-xs text-primary hover:underline"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>Inspect</span>
-                      </button>
+                      <div className="inline-flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedJob(job)}
+                          className="inline-flex cursor-pointer items-center gap-1 text-xs text-primary hover:underline"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>Inspect</span>
+                        </button>
+
+                        {job.status !== "processing" && (
+                          <button
+                            type="button"
+                            onClick={() => setJobToDelete(job)}
+                            disabled={deleteMutation.isPending}
+                            className="inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-destructive disabled:opacity-50"
+                            aria-label={`Delete job ${job.id}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -185,6 +236,20 @@ export function JobsPage() {
       <JobDetailsDrawer
         job={selectedJob}
         onClose={() => setSelectedJob(null)}
+      />
+
+      <ConfirmDialog
+        open={!!jobToDelete}
+        title="Delete Notification Job"
+        description={`Are you sure you want to delete job ${jobToDelete?.id.slice(0, 8)}...? Any pending delivery attempts and logs for this job will be permanently removed.`}
+        confirmLabel="Delete Job"
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (jobToDelete) {
+            deleteMutation.mutate(jobToDelete.id)
+          }
+        }}
+        onCancel={() => setJobToDelete(null)}
       />
     </div>
   )

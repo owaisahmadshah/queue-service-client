@@ -1,3 +1,4 @@
+import type { CursorPaginatedResponse } from "./api.types"
 import type { NotificationJobStatus } from "./job.types"
 
 export interface DeliveryLog {
@@ -15,8 +16,7 @@ export interface DeliveryLogCursor {
   id: string
 }
 
-export interface PaginatedDeliveryLogs {
-  data: DeliveryLog[]
-  next_cursor: DeliveryLog | null
-  has_more: boolean
-}
+export type PaginatedDeliveryLogs = CursorPaginatedResponse<
+  DeliveryLog,
+  DeliveryLogCursor
+>
