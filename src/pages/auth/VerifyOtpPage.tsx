@@ -1,6 +1,7 @@
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { useLocation, useNavigate, Link } from "react-router-dom"
 import { authService } from "@/services/auth.service"
+import { ApiClientError, getErrorMessage } from "@/lib/api-client"
 import { Button } from "@/components/ui/button"
 import { CheckCircle2, Loader2, AlertCircle } from "lucide-react"
 
@@ -12,13 +13,15 @@ export function VerifyOtpPage() {
   const [email, setEmail] = useState(initialEmail)
   const [otp, setOtp] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isResending, setIsResending] = useState(false)
 
-  const handleVerify = async (e: React.FormEvent) => {
+  const handleVerify = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setFieldErrors({})
     setMessage(null)
     setIsSubmitting(true)
 
@@ -27,7 +30,10 @@ export function VerifyOtpPage() {
       setMessage("Account verified! Redirecting to sign in...")
       setTimeout(() => navigate("/sign-in"), 1500)
     } catch (err: unknown) {
-      setError((err as { message?: string })?.message || "Verification failed")
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors)
+      }
+      setError(getErrorMessage(err, "Verification failed"))
     } finally {
       setIsSubmitting(false)
     }
@@ -36,6 +42,7 @@ export function VerifyOtpPage() {
   const handleResend = async () => {
     if (!email) return
     setError(null)
+    setFieldErrors({})
     setMessage(null)
     setIsResending(true)
 
@@ -43,9 +50,7 @@ export function VerifyOtpPage() {
       await authService.resendOtp({ email })
       setMessage("Verification code resent to your email.")
     } catch (err: unknown) {
-      setError(
-        (err as { message?: string })?.message || "Failed to resend code"
-      )
+      setError(getErrorMessage(err, "Failed to resend code"))
     } finally {
       setIsResending(false)
     }
@@ -87,6 +92,9 @@ export function VerifyOtpPage() {
             placeholder="developer@company.com"
             className="h-10 w-full rounded border border-input bg-background px-3 text-sm focus:ring-1 focus:ring-primary focus:outline-none"
           />
+          {fieldErrors.email && (
+            <p className="text-xs text-destructive">{fieldErrors.email}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -102,6 +110,9 @@ export function VerifyOtpPage() {
             placeholder="123456"
             className="h-10 w-full rounded border border-input bg-background px-3 text-center text-sm font-bold tracking-widest focus:ring-1 focus:ring-primary focus:outline-none"
           />
+          {fieldErrors.input_otp && (
+            <p className="text-xs text-destructive">{fieldErrors.input_otp}</p>
+          )}
         </div>
 
         <Button

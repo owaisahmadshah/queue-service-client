@@ -1,6 +1,7 @@
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { useLocation, useNavigate, Link } from "react-router-dom"
 import { authService } from "@/services/auth.service"
+import { ApiClientError, getErrorMessage } from "@/lib/api-client"
 import { Button } from "@/components/ui/button"
 import { Loader2, AlertCircle } from "lucide-react"
 
@@ -13,11 +14,13 @@ export function ResetPasswordPage() {
   const [otp, setOtp] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setFieldErrors({})
     setIsSubmitting(true)
 
     try {
@@ -28,9 +31,10 @@ export function ResetPasswordPage() {
       })
       navigate("/sign-in")
     } catch (err: unknown) {
-      setError(
-        (err as { message?: string })?.message || "Failed to reset password"
-      )
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors)
+      }
+      setError(getErrorMessage(err, "Failed to reset password"))
     } finally {
       setIsSubmitting(false)
     }
@@ -64,6 +68,9 @@ export function ResetPasswordPage() {
             onChange={(e) => setEmail(e.target.value)}
             className="h-10 w-full rounded border border-input bg-background px-3 text-sm focus:ring-1 focus:ring-primary focus:outline-none"
           />
+          {fieldErrors.email && (
+            <p className="text-xs text-destructive">{fieldErrors.email}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -79,6 +86,9 @@ export function ResetPasswordPage() {
             placeholder="123456"
             className="h-10 w-full rounded border border-input bg-background px-3 text-center text-sm font-bold tracking-widest focus:ring-1 focus:ring-primary focus:outline-none"
           />
+          {fieldErrors.input_otp && (
+            <p className="text-xs text-destructive">{fieldErrors.input_otp}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -94,6 +104,11 @@ export function ResetPasswordPage() {
             placeholder="Minimum 8 characters"
             className="h-10 w-full rounded border border-input bg-background px-3 text-sm focus:ring-1 focus:ring-primary focus:outline-none"
           />
+          {fieldErrors.new_password && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.new_password}
+            </p>
+          )}
         </div>
 
         <Button

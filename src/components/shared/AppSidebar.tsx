@@ -4,6 +4,7 @@ import {
   Inbox,
   AlertTriangle,
   KeyRound,
+  Mail,
   Settings,
   Cpu,
 } from "lucide-react"
@@ -14,6 +15,7 @@ const navigation = [
   { name: "Jobs Queue", href: "/dashboard/jobs", icon: Inbox },
   { name: "Dead Letter Queue", href: "/dashboard/dlq", icon: AlertTriangle },
   { name: "API Keys", href: "/dashboard/api-keys", icon: KeyRound },
+  { name: "Email Providers", href: "/dashboard/email-providers", icon: Mail },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ]
 
@@ -28,7 +30,7 @@ export function AppSidebar() {
           <div>
             <div className="text-sm font-bold tracking-wider">QUEUE ENGINE</div>
             <div className="text-[10px] text-muted-foreground">
-              v1.0.0 • Redis/PostgreSQL
+              v2.0.0 • Outbox + BYOP
             </div>
           </div>
         </div>
@@ -58,7 +60,7 @@ export function AppSidebar() {
       <div className="border-t border-border p-4 text-[10px] text-muted-foreground">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-          <span>Worker Clusters Active</span>
+          <span>API • Worker • Relay Active</span>
         </div>
       </div>
     </aside>

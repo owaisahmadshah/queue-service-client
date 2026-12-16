@@ -12,6 +12,7 @@ import { OverviewPage } from "@/pages/dashboard/OverviewPage"
 import { JobsPage } from "@/pages/dashboard/JobsPage"
 import { DlqPage } from "@/pages/dashboard/DlqPage"
 import { ApiKeysPage } from "@/pages/dashboard/ApiKeysPage"
+import { EmailProvidersPage } from "@/pages/dashboard/EmailProvidersPage"
 import { SettingsPage } from "@/pages/dashboard/SettingsPage"
 
 export const router = createBrowserRouter([
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
           { path: "jobs", element: <JobsPage /> },
           { path: "dlq", element: <DlqPage /> },
           { path: "api-keys", element: <ApiKeysPage /> },
+          { path: "email-providers", element: <EmailProvidersPage /> },
           { path: "settings", element: <SettingsPage /> },
         ],
       },

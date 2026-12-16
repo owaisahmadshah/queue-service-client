@@ -1,6 +1,7 @@
 export const QUERY_KEYS = {
   USER: ["user"],
   API_KEYS: ["api-keys"],
+  EMAIL_PROVIDERS: ["email-providers"],
   NOTIFICATION_JOBS: ["notification-jobs"],
   JOB_STATS: ["job-stats"],
   JOB_DETAILS: (id: string) => ["notification-jobs", id],

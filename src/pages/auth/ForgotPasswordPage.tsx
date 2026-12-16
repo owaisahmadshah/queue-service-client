@@ -1,6 +1,7 @@
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { useNavigate, Link } from "react-router-dom"
 import { authService } from "@/services/auth.service"
+import { ApiClientError, getErrorMessage } from "@/lib/api-client"
 import { Button } from "@/components/ui/button"
 import { Loader2, AlertCircle } from "lucide-react"
 
@@ -8,20 +9,23 @@ export function ForgotPasswordPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setFieldErrors({})
     setIsSubmitting(true)
 
     try {
       await authService.forgotPassword({ email })
       navigate("/reset-password", { state: { email } })
     } catch (err: unknown) {
-      setError(
-        (err as { message?: string })?.message || "Failed to process request"
-      )
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors)
+      }
+      setError(getErrorMessage(err, "Failed to process request"))
     } finally {
       setIsSubmitting(false)
     }
@@ -56,6 +60,9 @@ export function ForgotPasswordPage() {
             placeholder="developer@company.com"
             className="h-10 w-full rounded border border-input bg-background px-3 text-sm focus:ring-1 focus:ring-primary focus:outline-none"
           />
+          {fieldErrors.email && (
+            <p className="text-xs text-destructive">{fieldErrors.email}</p>
+          )}
         </div>
 
         <Button
