@@ -9,6 +9,11 @@ export interface SignUpRequest {
   password: string
 }
 
+export interface SignUpResponse {
+  email: string
+  created_at: string
+}
+
 export type SignInRequest = SignUpRequest
 
 export interface VerifyOtpRequest {

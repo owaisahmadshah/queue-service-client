@@ -1,27 +1,44 @@
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { useNavigate, Link } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
+import { ApiClientError, getErrorMessage } from "@/lib/api-client"
+import { useToast } from "@/components/shared/ToastProvider"
 import { Button } from "@/components/ui/button"
 import { ArrowRight, Loader2, AlertCircle } from "lucide-react"
 
 export function SignInPage() {
   const { signIn } = useAuth()
   const navigate = useNavigate()
+  const toast = useToast()
+
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setFieldErrors({})
     setIsSubmitting(true)
 
     try {
       await signIn({ email, password })
       navigate("/dashboard")
     } catch (err: unknown) {
-      setError((err as { message?: string })?.message || "Invalid credentials")
+      if (err instanceof ApiClientError) {
+        if (err.statusCode === 403) {
+          toast.info(
+            "Verification required",
+            "We sent a fresh verification code to your email."
+          )
+          navigate("/verify-otp", { state: { email } })
+          return
+        }
+        setFieldErrors(err.fieldErrors)
+      }
+      setError(getErrorMessage(err, "Invalid credentials"))
     } finally {
       setIsSubmitting(false)
     }
@@ -56,6 +73,9 @@ export function SignInPage() {
             placeholder="developer@company.com"
             className="h-10 w-full rounded border border-input bg-background px-3 text-sm focus:ring-1 focus:ring-primary focus:outline-none"
           />
+          {fieldErrors.email && (
+            <p className="text-xs text-destructive">{fieldErrors.email}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -78,6 +98,9 @@ export function SignInPage() {
             placeholder="••••••••"
             className="h-10 w-full rounded border border-input bg-background px-3 text-sm focus:ring-1 focus:ring-primary focus:outline-none"
           />
+          {fieldErrors.password && (
+            <p className="text-xs text-destructive">{fieldErrors.password}</p>
+          )}
         </div>
 
         <Button

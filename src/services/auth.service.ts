@@ -2,6 +2,7 @@ import { apiClient } from "@/lib/api-client"
 import type {
   User,
   SignUpRequest,
+  SignUpResponse,
   SignInRequest,
   VerifyOtpRequest,
   ResendOtpRequest,
@@ -11,7 +12,7 @@ import type {
 } from "@/types/auth.types"
 
 export const authService = {
-  signUp: async (data: SignUpRequest): Promise<{ user: User }> => {
+  signUp: async (data: SignUpRequest): Promise<SignUpResponse> => {
     return apiClient.post("/user/sign-up", data)
   },
 

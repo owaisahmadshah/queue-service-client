@@ -1,10 +1,12 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from "react"
+import { setUnauthorizedHandler } from "@/lib/api-client"
 import { authService } from "@/services/auth.service"
 import type { User, SignInRequest } from "@/types/auth.types"
 
@@ -23,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  const fetchUser = async () => {
+  const fetchUser = useCallback(async () => {
     try {
       const currentUser = await authService.getCurrentUser()
       setUser(currentUser)
@@ -32,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     let isMounted = true
@@ -51,6 +53,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       isMounted = false
+    }
+  }, [])
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null)
+      if (window.location.pathname !== "/sign-in") {
+        window.location.assign("/sign-in")
+      }
+    })
+
+    return () => {
+      setUnauthorizedHandler(null)
     }
   }, [])
 

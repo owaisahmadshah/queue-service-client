@@ -4,11 +4,16 @@ export interface ApiResponse<T = unknown> {
   message: string
 }
 
+export interface FieldError {
+  path: string
+  message: string
+}
+
 export interface ApiErrorResponse {
   statusCode: number
   message: string
   success: boolean
-  errors?: Array<{ path: string; message: string }>
+  errors?: FieldError[]
   stack?: string
 }
 
