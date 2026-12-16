@@ -1,6 +1,9 @@
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { authService } from "@/services/auth.service"
+import { ApiClientError, getErrorMessage } from "@/lib/api-client"
+import { useToast } from "@/components/shared/ToastProvider"
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,20 +17,24 @@ import {
 
 export function SettingsPage() {
   const { user, signOut } = useAuth()
+  const toast = useToast()
 
   // Password state
   const [oldPassword, setOldPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [passError, setPassError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [passSuccess, setPassSuccess] = useState<string | null>(null)
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
 
   // Account deletion state
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
   const [isDeletingAccount, setIsDeletingAccount] = useState(false)
 
-  const handleUpdatePassword = async (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: FormEvent) => {
     e.preventDefault()
     setPassError(null)
+    setFieldErrors({})
     setPassSuccess(null)
     setIsUpdatingPassword(true)
 
@@ -37,31 +44,29 @@ export function SettingsPage() {
         new_password: newPassword,
       })
       setPassSuccess("Password updated successfully!")
+      toast.success("Password updated")
       setOldPassword("")
       setNewPassword("")
     } catch (err: unknown) {
-      setPassError(
-        (err as { message?: string })?.message || "Failed to update password"
-      )
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors)
+      }
+      setPassError(getErrorMessage(err, "Failed to update password"))
     } finally {
       setIsUpdatingPassword(false)
     }
   }
 
-  const handleDeleteAccount = async () => {
-    if (
-      !confirm(
-        "Are you sure you want to permanently delete your account and keys?"
-      )
-    )
-      return
+  const handleConfirmDeleteAccount = async () => {
     setIsDeletingAccount(true)
     try {
       await authService.deleteAccount()
+      setIsDeleteConfirmOpen(false)
       await signOut()
     } catch (err: unknown) {
-      alert(
-        (err as { message?: string })?.message || "Failed to delete account"
+      toast.error(
+        "Failed to delete account",
+        getErrorMessage(err, "Could not terminate your account.")
       )
       setIsDeletingAccount(false)
     }
@@ -79,12 +84,14 @@ export function SettingsPage() {
           <User className="h-4 w-4 text-primary" />
           <span>Active Session Metadata</span>
         </div>
-        <div className="grid grid-cols-2 gap-4 rounded border border-border bg-muted/20 p-4 text-xs">
+        <div className="grid grid-cols-1 gap-4 rounded border border-border bg-muted/20 p-4 text-xs sm:grid-cols-2">
           <div>
             <span className="text-[10px] text-muted-foreground uppercase">
               User ID
             </span>
-            <div className="font-semibold text-primary">{user?.id}</div>
+            <div className="font-semibold break-all text-primary">
+              {user?.id}
+            </div>
           </div>
           <div>
             <span className="text-[10px] text-muted-foreground uppercase">
@@ -128,6 +135,11 @@ export function SettingsPage() {
               placeholder="••••••••"
               className="h-9 w-full rounded border border-input bg-background px-3 focus:ring-1 focus:ring-primary focus:outline-none"
             />
+            {fieldErrors.old_password && (
+              <p className="text-[11px] text-destructive">
+                {fieldErrors.old_password}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -143,6 +155,11 @@ export function SettingsPage() {
               placeholder="Minimum 8 characters"
               className="h-9 w-full rounded border border-input bg-background px-3 focus:ring-1 focus:ring-primary focus:outline-none"
             />
+            {fieldErrors.new_password && (
+              <p className="text-[11px] text-destructive">
+                {fieldErrors.new_password}
+              </p>
+            )}
           </div>
 
           <Button
@@ -165,13 +182,13 @@ export function SettingsPage() {
           <span>Danger Zone</span>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Permanently delete your account, revoked/active API keys, and
-          notification history. This action is irreversible.
+          Permanently delete your account, active API keys, configured email
+          providers, and notification history. This action is irreversible.
         </p>
 
         <Button
           variant="outline"
-          onClick={handleDeleteAccount}
+          onClick={() => setIsDeleteConfirmOpen(true)}
           disabled={isDeletingAccount}
           className="h-9 cursor-pointer gap-2 border-rose-500/40 text-xs text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
         >
@@ -182,6 +199,16 @@ export function SettingsPage() {
           )}
         </Button>
       </div>
+
+      <ConfirmDialog
+        open={isDeleteConfirmOpen}
+        title="Terminate Account"
+        description="Are you sure you want to permanently delete your account, API keys, email provider credentials, and notification history? This cannot be undone."
+        confirmLabel="Terminate Account"
+        isLoading={isDeletingAccount}
+        onConfirm={handleConfirmDeleteAccount}
+        onCancel={() => setIsDeleteConfirmOpen(false)}
+      />
     </div>
   )
 }

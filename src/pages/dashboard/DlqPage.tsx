@@ -2,6 +2,10 @@ import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { dlqService } from "@/services/dlq.service"
 import { QUERY_KEYS, DEFAULT_PAGINATION_LIMIT } from "@/config/constants"
+import { getErrorMessage } from "@/lib/api-client"
+import { useToast } from "@/components/shared/ToastProvider"
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
+import { QueryErrorBanner } from "@/components/shared/QueryErrorBanner"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { formatTimeAgo } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -18,14 +22,16 @@ import { DlqInspectorDrawer } from "@/components/modals/DlqInspectorDrawer"
 
 export function DlqPage() {
   const queryClient = useQueryClient()
+  const toast = useToast()
+
   const [cursor, setCursor] = useState<DlqCursor | null>(null)
   const [cursorHistory, setCursorHistory] = useState<Array<DlqCursor | null>>(
     []
   )
   const [selectedLog, setSelectedLog] = useState<DeadLetterLog | null>(null)
+  const [logToPurge, setLogToPurge] = useState<DeadLetterLog | null>(null)
 
-  // Fetch Dead Letter Queue Logs
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: [...QUERY_KEYS.DEAD_LETTER_LOGS, cursor],
     queryFn: () =>
       dlqService.getLogs({
@@ -34,22 +40,44 @@ export function DlqPage() {
       }),
   })
 
-  // Replay Job Mutation
   const replayMutation = useMutation({
     mutationFn: dlqService.replayLog,
-    onSuccess: () => {
+    onSuccess: (_data, replayedId) => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.DEAD_LETTER_LOGS })
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATION_JOBS })
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.JOB_STATS })
+      if (selectedLog?.id === replayedId) {
+        setSelectedLog(null)
+      }
+      toast.success(
+        "Job re-queued from DLQ",
+        "The job has been placed back into the active processing pipeline."
+      )
+    },
+    onError: (err: unknown) => {
+      toast.error(
+        "Failed to replay job",
+        getErrorMessage(err, "Could not replay dead-letter job.")
+      )
     },
   })
 
-  // Delete DLQ Log Mutation
   const deleteMutation = useMutation({
     mutationFn: dlqService.deleteLog,
-    onSuccess: () => {
+    onSuccess: (_data, deletedId) => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.DEAD_LETTER_LOGS })
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.JOB_STATS })
+      if (selectedLog?.id === deletedId) {
+        setSelectedLog(null)
+      }
+      setLogToPurge(null)
+      toast.success("DLQ record purged")
+    },
+    onError: (err: unknown) => {
+      toast.error(
+        "Failed to purge DLQ record",
+        getErrorMessage(err, "Could not delete dead-letter record.")
+      )
     },
   })
 
@@ -75,6 +103,14 @@ export function DlqPage() {
         description="Inspect permanently failed notification jobs, debug failure root causes, and execute manual replayed jobs"
       />
 
+      {isError && (
+        <QueryErrorBanner
+          error={error}
+          fallbackMessage="Failed to load dead-letter queue logs."
+          onRetry={() => refetch()}
+        />
+      )}
+
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <AlertOctagon className="h-4 w-4 text-rose-500" />
@@ -85,6 +121,7 @@ export function DlqPage() {
         </div>
 
         <button
+          type="button"
           onClick={() => refetch()}
           disabled={isFetching}
           className="flex cursor-pointer items-center gap-2 rounded border border-border bg-card px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted disabled:opacity-50"
@@ -147,6 +184,7 @@ export function DlqPage() {
                     </td>
                     <td className="space-x-3 p-3 text-right">
                       <button
+                        type="button"
                         onClick={() => setSelectedLog(log)}
                         className="inline-flex cursor-pointer items-center gap-1 text-xs text-primary hover:underline"
                       >
@@ -155,6 +193,7 @@ export function DlqPage() {
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => replayMutation.mutate(log.id)}
                         disabled={replayMutation.isPending}
                         className="inline-flex cursor-pointer items-center gap-1 text-xs text-emerald-400 hover:underline disabled:opacity-50"
@@ -164,7 +203,8 @@ export function DlqPage() {
                       </button>
 
                       <button
-                        onClick={() => deleteMutation.mutate(log.id)}
+                        type="button"
+                        onClick={() => setLogToPurge(log)}
                         disabled={deleteMutation.isPending}
                         className="inline-flex cursor-pointer items-center gap-1 text-xs text-rose-400 hover:underline disabled:opacity-50"
                       >
@@ -217,6 +257,20 @@ export function DlqPage() {
         }}
         isReplaying={replayMutation.isPending}
         isDeleting={deleteMutation.isPending}
+      />
+
+      <ConfirmDialog
+        open={!!logToPurge}
+        title="Purge Dead Letter Record"
+        description={`Are you sure you want to permanently delete DLQ record ${logToPurge?.id.slice(0, 8)}...? You will no longer be able to replay this failed job.`}
+        confirmLabel="Purge Record"
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (logToPurge) {
+            deleteMutation.mutate(logToPurge.id)
+          }
+        }}
+        onCancel={() => setLogToPurge(null)}
       />
     </div>
   )

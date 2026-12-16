@@ -1,6 +1,9 @@
+import { Link } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { jobService } from "@/services/job.service"
+import { emailProviderService } from "@/services/email-provider.service"
 import { QUERY_KEYS, POLLING_INTERVALS } from "@/config/constants"
+import { QueryErrorBanner } from "@/components/shared/QueryErrorBanner"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { MetricCard } from "@/components/shared/MetricCard"
 import {
@@ -11,6 +14,8 @@ import {
   RefreshCw,
   Layers,
   Zap,
+  Mail,
+  ArrowRight,
 } from "lucide-react"
 import {
   BarChart,
@@ -30,6 +35,8 @@ export function OverviewPage() {
     data: stats,
     isLoading,
     isFetching,
+    isError,
+    error,
     refetch,
   } = useQuery({
     queryKey: QUERY_KEYS.JOB_STATS,
@@ -37,6 +44,18 @@ export function OverviewPage() {
     refetchInterval: POLLING_INTERVALS.STATS,
     enabled: isAuthenticated,
   })
+
+  const {
+    data: emailProviders = [],
+    isLoading: isLoadingProviders,
+    isError: isProvidersError,
+  } = useQuery({
+    queryKey: QUERY_KEYS.EMAIL_PROVIDERS,
+    queryFn: emailProviderService.listProviders,
+    enabled: isAuthenticated,
+  })
+
+  const hasDefaultEmailProvider = emailProviders.some((p) => p.is_default)
 
   const backlogData = [
     { name: "Pending", count: stats?.backlog.pending ?? 0, color: "#f59e0b" },
@@ -77,6 +96,7 @@ export function OverviewPage() {
         description="Real-time performance metrics, live worker queue stats, and execution status"
       >
         <button
+          type="button"
           onClick={() => refetch()}
           disabled={isFetching}
           className="flex cursor-pointer items-center gap-2 rounded border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
@@ -87,6 +107,38 @@ export function OverviewPage() {
           {isFetching ? "Syncing..." : "Refresh Stats"}
         </button>
       </PageHeader>
+
+      {isError && (
+        <QueryErrorBanner
+          error={error}
+          fallbackMessage="Failed to fetch live queue metrics."
+          onRetry={() => refetch()}
+        />
+      )}
+
+      {!isLoadingProviders && !isProvidersError && !hasDefaultEmailProvider && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 font-mono text-xs text-amber-200">
+          <div className="flex items-start gap-3">
+            <Mail className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                Email delivery requires a configured provider (BYOP)
+              </p>
+              <p className="text-amber-300/90">
+                Connect your Resend API key and verified sender address before
+                dispatching email jobs.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/dashboard/email-providers"
+            className="inline-flex items-center gap-1.5 rounded border border-amber-400/50 bg-amber-500/20 px-3 py-1.5 font-semibold text-amber-100 transition-colors hover:bg-amber-500/30"
+          >
+            Configure Provider
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
 
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -4,12 +4,13 @@ import { LogOut, User as UserIcon } from "lucide-react"
 
 export function Navbar() {
   const { user, signOut } = useAuth()
+  const envLabel = (import.meta.env.MODE || "development").toUpperCase()
 
   return (
     <header className="flex h-14 items-center justify-between border-b border-border bg-background px-6 font-mono">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span className="inline-block h-2 w-2 rounded-full bg-primary" />
-        <span>Environment: DEVELOPMENT</span>
+        <span>Environment: {envLabel}</span>
       </div>
 
       <div className="flex items-center gap-4">

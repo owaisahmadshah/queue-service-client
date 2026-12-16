@@ -11,7 +11,9 @@ export const emailProviderService = {
     >("/email-provider")
 
     if (Array.isArray(res)) return res
+    // @ts-ignore
     if (res && typeof res === "object" && Array.isArray(res.providers)) {
+      // @ts-ignore
       return res.providers
     }
     return []

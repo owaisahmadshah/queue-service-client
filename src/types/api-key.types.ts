@@ -1,10 +1,12 @@
 export interface ApiKey {
   id: string
-  user_id: string
+  user_id?: string
   name?: string
-  key?: string // Present on initial creation return
+  key?: string // Present only on initial creation response
+  key_preview?: string
+  last_used_at?: string | null
   created_at: string
-  revoked_at: string | null
+  revoked_at?: string | null
 }
 
 export interface CreateApiKeyRequest {
